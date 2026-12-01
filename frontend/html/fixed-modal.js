@@ -75,6 +75,14 @@
     return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
   }
 
+  // 'YYYY-MM-DD' の形をしていて、かつ実在する日付か（2026-02-30 などは不可）
+  function isValidIsoDate(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const [y, m, d] = s.split('-').map(Number);
+    const t = new Date(y, m - 1, d);
+    return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d;
+  }
+
   function init(options = {}) {
     opts = options;
     if (document.getElementById('fxModal')) return;
@@ -110,8 +118,7 @@
     let saved = '';
     try { saved = localStorage.getItem(NAME_KEY) || ''; } catch (e) {}
     document.getElementById('fxName').value = saved;
-    document.getElementById('fxDate').value =
-      typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayIso();
+    document.getElementById('fxDate').value = isValidIsoDate(date) ? date : todayIso();
     setMsg('');
     document.getElementById('fxModal').classList.add('open');
     document.getElementById(saved ? 'fx_' + INPUT_KEYS[0] : 'fxName').focus();

@@ -162,7 +162,12 @@
   table.dm .today { box-shadow: inset 1px 0 0 var(--today-line), inset -1px 0 0 var(--today-line); }
   table.dm thead th.today { color: var(--accent); font-weight: 700; }
   table.dm thead th.day-click { cursor: pointer; }
-  table.dm thead th.day-click:hover { color: var(--accent); text-decoration: underline; }
+  /* 今日の列は元から accent 色なので、色だけでなく枠線でもホバー／フォーカスを示す */
+  table.dm thead th.day-click:hover,
+  table.dm thead th.day-click:focus-visible {
+    color: var(--accent); text-decoration: underline;
+    outline: 1px solid var(--accent); outline-offset: -2px;
+  }
 
   /* 行種別 */
   tr.r-grand td { background: var(--bg2); font-weight: 700; }
@@ -390,7 +395,10 @@ function dayIso(d) {
 }
 function dayClickAttrs(dd) {
   const iso = dayIso(dd.d);
-  return `onclick="openFixedModal('${iso}')" title="${ym.month}/${dd.d} の固定作業の工数を登録"`;
+  // th はそのままではフォーカスできないので、Tab で移動して Enter / Space でも開けるようにする
+  return `tabindex="0" role="button" onclick="openFixedModal('${iso}')"`
+    + ` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFixedModal('${iso}')}"`
+    + ` title="${ym.month}/${dd.d} の固定作業の工数を登録"`;
 }
 
 function monthDays() {
