@@ -75,6 +75,14 @@
     return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
   }
 
+  // 'YYYY-MM-DD' の形をしていて、かつ実在する日付か（2026-02-30 などは不可）
+  function isValidIsoDate(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const [y, m, d] = s.split('-').map(Number);
+    const t = new Date(y, m - 1, d);
+    return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d;
+  }
+
   function init(options = {}) {
     opts = options;
     if (document.getElementById('fxModal')) return;
@@ -95,7 +103,8 @@
     } catch (e) {}
   }
 
-  function open() {
+  // date: 'YYYY-MM-DD' を渡すとその日付で開く（日別実績の日付ヘッダーから）。省略時は今日。
+  function open(date) {
     document.getElementById('fxHourRows').innerHTML = INPUT_KEYS.map(k => {
       const c = CATEGORIES[INDEX[k]];
       return `<div class="fx-row">
@@ -109,7 +118,7 @@
     let saved = '';
     try { saved = localStorage.getItem(NAME_KEY) || ''; } catch (e) {}
     document.getElementById('fxName').value = saved;
-    document.getElementById('fxDate').value = todayIso();
+    document.getElementById('fxDate').value = isValidIsoDate(date) ? date : todayIso();
     setMsg('');
     document.getElementById('fxModal').classList.add('open');
     document.getElementById(saved ? 'fx_' + INPUT_KEYS[0] : 'fxName').focus();
