@@ -95,7 +95,8 @@
     } catch (e) {}
   }
 
-  function open() {
+  // date: 'YYYY-MM-DD' を渡すとその日付で開く（日別実績の日付ヘッダーから）。省略時は今日。
+  function open(date) {
     document.getElementById('fxHourRows').innerHTML = INPUT_KEYS.map(k => {
       const c = CATEGORIES[INDEX[k]];
       return `<div class="fx-row">
@@ -109,7 +110,8 @@
     let saved = '';
     try { saved = localStorage.getItem(NAME_KEY) || ''; } catch (e) {}
     document.getElementById('fxName').value = saved;
-    document.getElementById('fxDate').value = todayIso();
+    document.getElementById('fxDate').value =
+      typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayIso();
     setMsg('');
     document.getElementById('fxModal').classList.add('open');
     document.getElementById(saved ? 'fx_' + INPUT_KEYS[0] : 'fxName').focus();

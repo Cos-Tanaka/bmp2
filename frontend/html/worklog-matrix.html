@@ -161,6 +161,8 @@
   table.dm thead th.hol { background-image: linear-gradient(var(--hol-bg), var(--hol-bg)); }
   table.dm .today { box-shadow: inset 1px 0 0 var(--today-line), inset -1px 0 0 var(--today-line); }
   table.dm thead th.today { color: var(--accent); font-weight: 700; }
+  table.dm thead th.day-click { cursor: pointer; }
+  table.dm thead th.day-click:hover { color: var(--accent); text-decoration: underline; }
 
   /* 行種別 */
   tr.r-grand td { background: var(--bg2); font-weight: 700; }
@@ -380,6 +382,15 @@ function holidaysOf(year) {
   }
   holidayCache[year] = set;
   return set;
+}
+
+// 日付ヘッダーのクリックで、その日付を入れた固定作業の工数登録モーダルを開く
+function dayIso(d) {
+  return `${ym.year}-${String(ym.month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+function dayClickAttrs(dd) {
+  const iso = dayIso(dd.d);
+  return `onclick="openFixedModal('${iso}')" title="${ym.month}/${dd.d} の固定作業の工数を登録"`;
 }
 
 function monthDays() {
@@ -624,9 +635,9 @@ function render() {
       <tr>
         <th class="c-label" rowspan="2">${mode === 'project' ? '案件 / 担当者' : '担当者 / 案件'}</th>
         <th class="c-total" rowspan="2">合計</th>
-        ${days.map(dd => `<th class="c-day ${dd.cls}${dd.today ? ' today' : ''}">${dd.d}</th>`).join('')}
+        ${days.map(dd => `<th class="c-day day-click ${dd.cls}${dd.today ? ' today' : ''}" ${dayClickAttrs(dd)}>${dd.d}</th>`).join('')}
       </tr>
-      <tr>${days.map(dd => `<th class="c-day ${dd.cls}${dd.today ? ' today' : ''}">${WEEKDAYS[dd.wd]}</th>`).join('')}</tr>
+      <tr>${days.map(dd => `<th class="c-day day-click ${dd.cls}${dd.today ? ' today' : ''}" ${dayClickAttrs(dd)}>${WEEKDAYS[dd.wd]}</th>`).join('')}</tr>
     </thead>`;
 
   let body = `<tr class="r-grand">
