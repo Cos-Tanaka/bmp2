@@ -103,7 +103,7 @@
   }
   /* 左ペイン幅は --left-w（JS がドラッグ操作に合わせて更新する）を単一の出どころにする。
      行のインライン style で幅を持たせると、リサイズのたびに全行の再描画が必要になるため。 */
-  .gantt-canvas { position: relative; --left-w: 520px; }
+  .gantt-canvas { position: relative; --left-w: 560px; }
 
   .grow, .gantt-head { display: flex; align-items: stretch; }
   .gantt-head {
@@ -280,6 +280,39 @@
   .prio-badge.high { color: var(--red); }
   .prio-badge.mid  { color: var(--yellow); }
   .prio-badge.low  { color: var(--text3); }
+
+  /* 親案件行: Kintone リンク（index.html の「k」マークと同じ見た目） */
+  .kintone-link {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; border-radius: 3px;
+    background: #00a0e9; color: #fff; font-family: var(--mono); font-size: 10px;
+    font-weight: 700; text-decoration: none; transition: .15s;
+  }
+  .kintone-link:hover { filter: brightness(1.15); }
+
+  /* 親案件行: 案件ステータス（カスタム属性）＋進捗率（実績） */
+  .cstatus-badge {
+    flex: none; font-size: 10px; line-height: 1; padding: 2px 5px; border-radius: 4px;
+    white-space: nowrap; border: 1px solid currentColor;
+  }
+  .cstatus-badge.st-mitsumori { color: var(--text2); }
+  .cstatus-badge.st-sekkei    { color: #a78bfa; }
+  .cstatus-badge.st-seishiki  { color: #f59e0b; }
+  .cstatus-badge.st-kaihatsu  { color: var(--accent); }
+  .cstatus-badge.st-test      { color: #14b8a6; }
+  .cstatus-badge.st-honban    { color: var(--green); }
+  .cstatus-badge.st-other     { color: var(--text3); }
+  .prog-tag {
+    flex: none; font-family: var(--mono); font-size: 10px; color: var(--text2); white-space: nowrap;
+  }
+  .prog-tag.warn { color: var(--yellow); font-weight: 600; }
+  /* 子課題行: Backlog に登録された進捗率（未入力は —） */
+  .child-prog {
+    flex: none; width: 34px; margin-left: auto; text-align: right;
+    font-family: var(--mono); font-size: 10px; color: var(--text2); white-space: nowrap;
+  }
+  .child-prog.unset { color: var(--text3); }
+  .child-prog + .assignee-tag { margin-left: 0; }
   .issue-key { font-family: var(--mono); font-size: 11px; color: var(--accent); white-space: nowrap; flex: none; text-decoration: none; }
   .issue-key:hover { text-decoration: underline; }
   .issue-title { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -485,7 +518,7 @@ const ASSIGNEE_MULTI_KEY = 'bpm2-gantt-assignees';
 const LEFTW_KEY  = 'bpm2-gantt-leftw';
 
 // 左ペイン幅。件名が読める既定値にしたうえで、ヘッダー右端のドラッグで各自が調整できる。
-const LEFT_W_DEFAULT = 520;
+const LEFT_W_DEFAULT = 560;
 const LEFT_W_MIN     = 260;
 const LEFT_W_MAX     = 800;
 const TRACK_W_MIN    = 320;        // 狭い画面でも時間軸に残す最低幅
@@ -657,21 +690,31 @@ function isParentDone(row) {
   return row.children.length > 0 && row.children.every(isDoneStatus);
 }
 
+/**
+ * 案件ステータス（カスタム属性。「41.開発中」のように先頭が番号）の区分。
+ * 番号の範囲は index.html の絞り込みと同じ。key は絞り込みチップの data-v。
+ */
+const CUSTOM_STATUS_GROUPS = [
+  { key: '見積',   label: '概算見積',           cls: 'st-mitsumori', min: 0,  max: 19 },
+  { key: '設計',   label: '基本設計',           cls: 'st-sekkei',    min: 20, max: 29 },
+  { key: '正式',   label: '正式見積',           cls: 'st-seishiki',  min: 30, max: 39 },
+  { key: '開発',   label: '開発中',             cls: 'st-kaihatsu',  min: 40, max: 49 },
+  { key: 'テスト', label: 'テストリリース済み', cls: 'st-test',      min: 59, max: 60 },
+  { key: '本番',   label: '本番リリース済み',   cls: 'st-honban',    min: 69, max: 69 },
+];
+
+/** customStatus → 区分（どれにも当てはまらなければ null） */
+function customStatusGroup(cs) {
+  const m = /^(\d+)/.exec(cs || '');
+  if (!m) return null;
+  const num = parseInt(m[1], 10);
+  return CUSTOM_STATUS_GROUPS.find(g => num >= g.min && num <= g.max) || null;
+}
+
 function matchCustomStatus(row) {
   if (filter.customStatus === 'all') return true;
-  if (!row.customStatus) return false;
-  const m = row.customStatus.match(/^(\d+)/);
-  if (!m) return false;
-  const num = parseInt(m[1], 10);
-  switch (filter.customStatus) {
-    case '見積':   return num >= 0  && num <= 19;
-    case '設計':   return num >= 20 && num <= 29;
-    case '正式':   return num >= 30 && num <= 39;
-    case '開発':   return num >= 40 && num <= 49;
-    case 'テスト': return num >= 59 && num <= 60;
-    case '本番':   return num === 69;
-  }
-  return true;
+  const g = customStatusGroup(row.customStatus);
+  return !!g && g.key === filter.customStatus;
 }
 
 /**
@@ -773,6 +816,41 @@ function priorityBadgeHtml(p) {
 function priorityLabel(p) {
   if (!p.priority) return '—';
   return p.rank != null ? `${p.priority}（優先順位 ${p.rank}）` : p.priority;
+}
+
+/** 親案件行の Kintone リンク（index.html の kintoneIcon と同じ「k」マーク）。番号が無ければ出さない */
+function kintoneLinkHtml(p) {
+  if (!p.kintoneUrl) return '';
+  return `<a href="${escAttr(p.kintoneUrl)}" target="_blank" rel="noopener" class="kintone-link"
+    title="kintone で開く${p.kintoneNo ? '（' + escAttr(p.kintoneNo) + '）' : ''}" onclick="event.stopPropagation()">k</a>`;
+}
+
+/** 親案件行の案件ステータスバッジ。6 区分に当てはまらない値は元の値をそのまま出す */
+function customStatusBadgeHtml(p) {
+  if (!p.customStatus) return '';
+  const g = customStatusGroup(p.customStatus);
+  return `<span class="cstatus-badge ${g ? g.cls : 'st-other'}" title="${escAttr(p.customStatus)}">${escHtml(g ? g.label : p.customStatus)}</span>`;
+}
+
+/**
+ * 親案件の進捗率（実績）。index.html の「実」バーと同じ値と色分け:
+ * 子の進捗率を予定工数で加重平均した progress（古いスナップショットは工数消化率で代用）。
+ * 親自身の開始日・期限日から見た予定の経過より 10pt 以上遅れていれば黄色。
+ */
+function parentProgressHtml(p) {
+  const pct = p.progress != null ? p.progress
+            : (p.plannedH > 0 ? Math.round(p.actualH / p.plannedH * 100) : 0);
+  const plan = planProgressOf(parseYMD(p.start), parseYMD(p.due)) ?? 0;
+  const warn = pct < plan - 10;
+  const tip = `進捗率（実績）${pct}% / 予定 ${plan}%`;
+  return `<span class="prog-tag${warn ? ' warn' : ''}" title="${escAttr(tip)}">実${pct}%</span>`;
+}
+
+/** 子課題行の進捗率。Backlog に登録された値だけを出し、未入力は「—」（バー内の % は工数比で推計する） */
+function childProgressHtml(c) {
+  return c.progress != null
+    ? `<span class="child-prog" title="進捗率（Backlog）">${escHtml(c.progress)}%</span>`
+    : `<span class="child-prog unset" title="進捗率 未入力">—</span>`;
 }
 
 /**
@@ -1190,6 +1268,9 @@ function renderGantt() {
         ${priorityBadgeHtml(parent)}
         <a href="${escAttr(parent.url)}" target="_blank" rel="noopener" class="issue-key">${escHtml(parent.id)}</a>
         <span class="issue-title" title="${escAttr(parent.title)}">${escHtml(parent.title)}</span>
+        ${kintoneLinkHtml(parent)}
+        ${customStatusBadgeHtml(parent)}
+        ${parentProgressHtml(parent)}
         <span class="count-badge">${badge}</span>
         ${pBar ? '' : '<span class="no-date">日付未設定</span>'}
         <span class="assignee-tag" title="${escAttr(parent.assignee || '未割当')}">${escHtml(parent.assignee || '未割当')}</span>
@@ -1206,6 +1287,7 @@ function renderGantt() {
           <a href="${escAttr(c.url)}" target="_blank" rel="noopener" class="issue-key">${escHtml(c.id)}</a>
           <span class="issue-title" style="cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px" onclick="openChildModal('${escAttr(c.id)}')" title="詳細を表示">${escHtml(c.title)}</span>
           ${cBar ? '' : '<span class="no-date">日付未設定</span>'}
+          ${childProgressHtml(c)}
           <span class="assignee-tag" title="${escAttr(c.assignee || '未割当')}">${escHtml(c.assignee || '未割当')}</span>
         </div>
         ${childTrackHtml(c, cBar)}
@@ -1280,6 +1362,8 @@ function renderAssigneeGantt() {
           <button class="toggle-btn${pOpen ? ' open' : ''}" onclick="toggleGroup('${escAttr(p.key)}')" aria-label="展開">▶</button>
           <a href="${escAttr(p.parent.url)}" target="_blank" rel="noopener" class="issue-key">${escHtml(p.parent.id)}</a>
           <span class="issue-title" title="${escAttr(p.parent.title)}">${escHtml(p.parent.title)}</span>
+          ${kintoneLinkHtml(p.parent)}
+          ${customStatusBadgeHtml(p.parent)}
           <span class="count-badge">${p.children.length}</span>
           ${pBand ? '' : '<span class="no-date">日付未設定</span>'}
         </div>
@@ -1295,6 +1379,7 @@ function renderAssigneeGantt() {
             <a href="${escAttr(c.url)}" target="_blank" rel="noopener" class="issue-key">${escHtml(c.id)}</a>
             <span class="issue-title" style="cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px" onclick="openChildModal('${escAttr(c.id)}')" title="詳細を表示">${escHtml(c.title)}</span>
             ${cBar ? '' : '<span class="no-date">日付未設定</span>'}
+            ${childProgressHtml(c)}
           </div>
           ${childTrackHtml(c, cBar)}
         </div>`;
